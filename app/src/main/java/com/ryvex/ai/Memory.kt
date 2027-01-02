@@ -1,0 +1,39 @@
+package com.ryvex.ai
+
+import android.content.Context
+
+object Memory {
+    private fun prefs(context: Context) =
+        context.getSharedPreferences("memory", Context.MODE_PRIVATE)
+
+    fun handle(context: Context, cmd: String, bn: Boolean,
+               say: (String) -> Unit): Boolean {
+        val store = prefs(context)
+        val saved = store.getString("facts", "").orEmpty()
+        val save = listOf("মনে রাখো", "মনে রাখ", "remember that", "remember")
+            .firstOrNull { cmd.startsWith(it) }
+        if (save != null) {
+            val fact = cmd.removePrefix(save).trim()
+            if (fact.isEmpty()) {
+                say(if (bn) "কী মনে রাখব?" else "What should I remember?")
+            } else {
+                store.edit().putString("facts", "$saved$fact\n").apply()
+                say(if (bn) "মনে রাখলাম" else "I will remember that")
+            }
+            return true
+        }
+        if ("সব ভুলে যাও" in cmd || "forget everything" in cmd) {
+            store.edit().clear().apply()
+            say(if (bn) "সব ভুলে গেছি" else "I have forgotten everything")
+            return true
+        }
+        return false
+    }
+
+    fun wrap(context: Context, question: String): String {
+        val saved = prefs(context).getString("facts", "").orEmpty()
+        if (saved.isEmpty()) return question
+        return "Facts the user told you about themselves " +
+            "(use only if relevant):\n$saved\nQuestion: $question"
+    }
+}
