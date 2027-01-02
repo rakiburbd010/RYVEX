@@ -109,6 +109,7 @@ class MainActivity : ComponentActivity() {
     private fun handle(cmd: String) {
         fun has(vararg keys: String) = keys.any { it in cmd }
         when {
+            Memory.handle(this, cmd, bn, ::say) -> {}
             Reminders.handle(this, cmd, bn, ::say) -> {}
             has("torch", "flash", "টর্চ", "ফ্ল্যাশ", "লাইট") ->
                 torch(!has("off", "বন্ধ", "অফ"))
@@ -118,7 +119,7 @@ class MainActivity : ComponentActivity() {
                 val time = SimpleDateFormat("h:mm a", Locale.US).format(Date())
                 say(if (bn) "এখন সময় $time" else "The time is $time")
             }
-            else -> brain.ask(cmd, bn)
+            else -> brain.ask(Memory.wrap(this, cmd), bn)
         }
     }
 
