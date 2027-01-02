@@ -1,63 +1,42 @@
 package com.ryvex.ai
 
-import android.Manifest
-import android.app.Activity
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.ContactsContract.CommonDataKinds.Phone
 
-object Message {
+object Memory {
+    private fun prefs(context: Context) =
+        context.getSharedPreferences("memory", Context.MODE_PRIVATE)
+
     fun handle(context: Context, cmd: String, bn: Boolean,
                say: (String) -> Unit): Boolean {
-        if ("whatsapp" !in cmd && "হোয়াটসঅ্যাপ" !in cmd) return false
-        val word = listOf(" লিখো ", " লেখো ", " say ", " write ")
-            .firstOrNull { it in cmd } ?: return false
-
-        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS)
-            != PackageManager.PERMISSION_GRANTED) {
-            (context as Activity).requestPermissions(
-                arrayOf(Manifest.permission.READ_CONTACTS), 1)
-            say(if (bn) "অনুমতি দিয়ে আবার বলুন" else "Allow, then say it again")
-            return true
-        }
-
-        val skip = listOf("whatsapp", "হোয়াটসঅ্যাপ", "হোয়াটসঅ্যাপে",
-            "message", "মেসেজ", "send", "to", "on", "কে")
-        val name = cmd.substringBefore(word).split(" ")
-            .filter { it !in skip }
-            .joinToString(" ") { it.removeSuffix("কে") }.trim()
-        val text = cmd.substringAfter(word).trim()
-
-        val found = mutableListOf<Pair<String, String>>()
-        context.contentResolver.query(Phone.CONTENT_URI,
-            arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER), null, null, null)?.use {
-            while (it.moveToNext()) {
-                val person = it.getString(0) ?: continue
-                val number = it.getString(1)?.filter(Char::isDigit) ?: continue
-                if (name.isNotEmpty() && person.contains(name, true)) {
-                    found.add(person to
-                        if (number.startsWith("01")) "88$number" else number)
-                }
+        if (Notify.handle(context, cmd, bn, say)) return true
+        if (Message.handle(context, cmd, bn, say)) return true
+        if (Share.handle(context, cmd, bn, say)) return true
+        val store = prefs(context)
+        val saved = store.getString("facts", "").orEmpty()
+        val save = listOf("মনে রাখো", "মনে রাখ", "remember that", "remember")
+            .firstOrNull { cmd.startsWith(it) }
+        if (save != null) {
+            val fact = cmd.removePrefix(save).trim()
+            if (fact.isEmpty()) {
+                say(if (bn) "কী মনে রাখব?" else "What should I remember?")
+            } else {
+                store.edit().putString("facts", "$saved$fact\n").apply()
+                say(if (bn) "মনে রাখলাম" else "I will remember that")
             }
-        }
-        val exact = found.filter { it.first.equals(name, true) }
-        val list = exact.ifEmpty { found }.distinctBy { it.second }
-        if (list.size != 1) {
-            say(if (bn) "একজনকে পাইনি, contact-এর পুরো নাম বলুন"
-                else "Say the full contact name")
             return true
         }
-        val link = "https://wa.me/${list[0].second}?text=${Uri.encode(text)}"
-        try {
-            say(if (bn) "${list[0].first}-এর জন্য লিখেছি, Send চাপুন"
-                else "Ready for ${list[0].first}. Tap send")
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))
-                .setPackage("com.whatsapp"))
-        } catch (e: Exception) {
-            say(if (bn) "WhatsApp পাইনি" else "WhatsApp not found")
+        if ("সব ভুলে যাও" in cmd || "forget everything" in cmd) {
+            store.edit().clear().apply()
+            say(if (bn) "সব ভুলে গেছি" else "I have forgotten everything")
+            return true
         }
-        return true
+        return false
+    }
+
+    fun wrap(context: Context, question: String): String {
+        val saved = prefs(context).getString("facts", "").orEmpty()
+        if (saved.isEmpty()) return question
+        return "Facts the user told you about themselves " +
+            "(use only if relevant):\n$saved\nQuestion: $question"
     }
 }
