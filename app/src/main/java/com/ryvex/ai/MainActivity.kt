@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
     private fun handle(cmd: String) {
         fun has(vararg keys: String) = keys.any { it in cmd }
         when {
+            Reminders.handle(this, cmd, bn, ::say) -> {}
             has("torch", "flash", "টর্চ", "ফ্ল্যাশ", "লাইট") ->
                 torch(!has("off", "বন্ধ", "অফ"))
             cmd.split(" ").any { it == "call" || it == "কল" } -> caller.handle(cmd, bn)
