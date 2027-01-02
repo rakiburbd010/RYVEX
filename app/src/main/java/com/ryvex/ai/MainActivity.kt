@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
     private var bn = false
     private val caller = Caller(this, ::say)
     private val brain = Brain(this, ::say)
+    private val voice = Voice(this, { speaking = it }, ::phoneSay)
     private val prefs by lazy { getSharedPreferences("ryvex", MODE_PRIVATE) }
 
     private val listener = registerForActivityResult(
@@ -91,7 +92,7 @@ class MainActivity : ComponentActivity() {
         bn = bangla
         prefs.edit().putBoolean("bn", bn).apply()
         tts.stop()
-        speaking = false
+        voice.stop()
         WakeService.current?.pause()
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
@@ -158,11 +159,18 @@ class MainActivity : ComponentActivity() {
 
     private fun say(text: String) {
         status = text
+        tts.stop()
+        voice.speak(text)
+    }
+
+    private fun phoneSay(text: String) {
         tts.setLanguage(if (bn) Locale("bn", "BD") else Locale.US)
+        tts.setPitch(1.15f)
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "reply")
     }
 
     override fun onDestroy() {
+        voice.stop()
         tts.shutdown()
         super.onDestroy()
     }
