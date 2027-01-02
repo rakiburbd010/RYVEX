@@ -10,6 +10,7 @@ object Memory {
                say: (String) -> Unit): Boolean {
                 if (Notify.handle(context, cmd, bn, say)) return true
                 if (Message.handle(context, cmd, bn, say)) return true
+                if (Share.handle(context, cmd, bn, say)) return true
         val store = prefs(context)
         val saved = store.getString("facts", "").orEmpty()
         val save = listOf("মনে রাখো", "মনে রাখ", "remember that", "remember")
