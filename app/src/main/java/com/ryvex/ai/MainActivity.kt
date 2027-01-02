@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
     private var status by mutableStateOf("Say RYVEX or tap the core")
     private var bn = false
     private val caller = Caller(this, ::say)
+    private val brain = Brain(this, ::say)
     private val prefs by lazy { getSharedPreferences("ryvex", MODE_PRIVATE) }
 
     private val listener = registerForActivityResult(
@@ -111,11 +112,11 @@ class MainActivity : ComponentActivity() {
                 torch(!has("off", "বন্ধ", "অফ"))
             cmd.split(" ").any { it == "call" || it == "কল" } -> caller.handle(cmd, bn)
             has("open", "ওপেন", "খোলো", "খুলো", "খোল", "চালু") -> openApp(cmd)
-            has("time", "সময়", "কয়টা", "কটা") -> {
+            has("what time", "কয়টা বাজে", "কটা বাজে") -> {
                 val time = SimpleDateFormat("h:mm a", Locale.US).format(Date())
                 say(if (bn) "এখন সময় $time" else "The time is $time")
             }
-            else -> say(if (bn) "আপনি বলেছেন $cmd" else "You said $cmd")
+            else -> brain.ask(cmd, bn)
         }
     }
 
