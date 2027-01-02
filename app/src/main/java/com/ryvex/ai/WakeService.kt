@@ -42,7 +42,7 @@ class WakeService : Service(), RecognitionListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == "stop") stopSelf()
+        if (intent?.action == "stop") stopSelf() else Bubble.show(this)
         return START_NOT_STICKY
     }
 
@@ -79,7 +79,6 @@ class WakeService : Service(), RecognitionListener {
         startActivity(Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra("wake", true))
-        // If the phone blocks the app from opening, listen again later
         handler.postDelayed({ listen() }, 20000)
     }
 
@@ -91,6 +90,7 @@ class WakeService : Service(), RecognitionListener {
 
     override fun onDestroy() {
         pause()
+        Bubble.hide(this)
         current = null
         super.onDestroy()
     }
