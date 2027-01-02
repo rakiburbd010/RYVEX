@@ -1,10 +1,8 @@
 name: Build RYVEX APK
-
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,6 +15,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
+      - run: |
+          curl -fL -o model.zip https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+          unzip -q model.zip
+          mkdir -p app/src/main/assets
+          mv vosk-model-small-en-us-0.15 app/src/main/assets/model
+          echo ryvex-model-1 > app/src/main/assets/model/uuid
       - run: gradle assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
