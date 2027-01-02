@@ -21,6 +21,10 @@ jobs:
           mkdir -p app/src/main/assets
           mv vosk-model-small-en-us-0.15 app/src/main/assets/model
           echo ryvex-model-1 > app/src/main/assets/model/uuid
+                - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ryvex-debug-key
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
