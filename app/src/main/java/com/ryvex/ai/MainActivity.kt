@@ -1,9 +1,13 @@
 package com.ryvex.ai
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -22,9 +26,10 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private lateinit var tts: TextToSpeech
     private var speaking by mutableStateOf(false)
-    private var status by mutableStateOf("Tap the core and speak")
+    private var status by mutableStateOf("Say RYVEX or tap the core")
     private var bn = false
-        private val caller = Caller(this, ::say)
+    private val caller = Caller(this, ::say)
+    private val prefs by lazy { getSharedPreferences("ryvex", MODE_PRIVATE) }
 
     private val listener = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -33,7 +38,12 @@ class MainActivity : ComponentActivity() {
             ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
             ?.firstOrNull()
         if (words != null) handle(words.lowercase())
+        WakeService.current?.resume()
     }
+
+    private val ask = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { startWake() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,12 +56,42 @@ class MainActivity : ComponentActivity() {
             override fun onError(id: String?) = runOnUiThread { speaking = false }
         })
         setContent { HologramScreen(speaking, status, onCoreTap = ::listen) }
+        if (hasMic()) startWake()
+        else ask.launch(arrayOf(Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.POST_NOTIFICATIONS))
+        if (savedInstanceState == null) wake(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        wake(intent)
+    }
+
+    private fun wake(i: Intent) {
+        if (i.getBooleanExtra("wake", false)) {
+            i.removeExtra("wake")
+            listen(prefs.getBoolean("bn", false))
+        }
+    }
+
+    private fun hasMic() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+        PackageManager.PERMISSION_GRANTED
+
+    private fun startWake() {
+        if (!hasMic()) return
+        startForegroundService(Intent(this, WakeService::class.java))
+        if (!Settings.canDrawOverlays(this)) {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")))
+        }
     }
 
     private fun listen(bangla: Boolean) {
         bn = bangla
+        prefs.edit().putBoolean("bn", bn).apply()
         tts.stop()
         speaking = false
+        WakeService.current?.pause()
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -60,6 +100,7 @@ class MainActivity : ComponentActivity() {
             listener.launch(intent)
         } catch (e: Exception) {
             status = "Google voice input not available"
+            WakeService.current?.resume()
         }
     }
 
@@ -68,8 +109,7 @@ class MainActivity : ComponentActivity() {
         when {
             has("torch", "flash", "টর্চ", "ফ্ল্যাশ", "লাইট") ->
                 torch(!has("off", "বন্ধ", "অফ"))
-                            cmd.split(" ").any { it == "call" || it == "কল" } ->
-                caller.handle(cmd, bn)
+            cmd.split(" ").any { it == "call" || it == "কল" } -> caller.handle(cmd, bn)
             has("open", "ওপেন", "খোলো", "খুলো", "খোল", "চালু") -> openApp(cmd)
             has("time", "সময়", "কয়টা", "কটা") -> {
                 val time = SimpleDateFormat("h:mm a", Locale.US).format(Date())
