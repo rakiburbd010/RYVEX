@@ -24,6 +24,7 @@ class MainActivity : ComponentActivity() {
     private var speaking by mutableStateOf(false)
     private var status by mutableStateOf("Tap the core and speak")
     private var bn = false
+        private val caller = Caller(this, ::say)
 
     private val listener = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -67,6 +68,8 @@ class MainActivity : ComponentActivity() {
         when {
             has("torch", "flash", "টর্চ", "ফ্ল্যাশ", "লাইট") ->
                 torch(!has("off", "বন্ধ", "অফ"))
+                            cmd.split(" ").any { it == "call" || it == "কল" } ->
+                caller.handle(cmd, bn)
             has("open", "ওপেন", "খোলো", "খুলো", "খোল", "চালু") -> openApp(cmd)
             has("time", "সময়", "কয়টা", "কটা") -> {
                 val time = SimpleDateFormat("h:mm a", Locale.US).format(Date())
